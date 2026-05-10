@@ -1,0 +1,133 @@
+{
+  "lab_name": "Layman Innovations ML Lab",
+  "description": "Distributed autoresearch cluster running parallel math reasoning training experiments.",
+  "last_updated": "2026-05-03T15:00:00Z",
+  "project": "autoresearch_abacus",
+  "nodes": [
+    {
+      "node_id": "node-macbook",
+      "display_name": "MacBook Pro (Lead Orchestrator)",
+      "role": "lead_agent",
+      "status": "active",
+      "hw_id": "apple-m4-pro",
+      "expected_cadence_s": 300,
+      "location": "Primary workstation",
+      "current_workload": {
+        "type": "orchestration",
+        "description": "Lead agent — rollup coordination, autoresearch loop control, directive dispatch",
+        "model_config": {
+          "heads": 8,
+          "layers": 6,
+          "d_model": 256,
+          "ff_ratio": 4,
+          "vocab_size": 32000,
+          "precision": "fp16",
+          "seq_len": 512,
+          "batch_size": 4
+        },
+        "task_label": "Math Reasoning QA Generation + Eval",
+        "framework": "MLX / llama.cpp",
+        "phase": "inference + eval"
+      },
+      "notes": "Primary Claude Code session runs here. Dispatches training jobs to node-windows. Handles dataset prepare.py and eval sweeps via MLX."
+    },
+    {
+      "node_id": "node-windows",
+      "display_name": "Windows PC (Dual-GPU Trainer)",
+      "role": "compute_worker",
+      "status": "active",
+      "hw_id": "nvidia-geforce-rtx-3090",
+      "secondary_gpu": {
+        "hw_id": "nvidia-geforce-rtx-3080",
+        "name": "GeForce RTX 3080",
+        "vram_gb": 10,
+        "memory_bandwidth_gbs": 760.3,
+        "fp16_tflops": 29.8,
+        "role": "secondary_trainer",
+        "workload_label": "Parallel training run / eval sweep",
+        "notes": "RTX 3080 10GB. Can run a second concurrent training experiment or handle eval inference while 3090 trains. No NVLink — PCIe-only inter-GPU comms."
+      },
+      "aggregate": {
+        "total_vram_gb": 34,
+        "total_fp16_tflops": 65.4,
+        "total_bandwidth_gbs": 1696.5,
+        "inter_gpu_link": "PCIe Gen4 (no NVLink)",
+        "strategy": "data_parallel_independent"
+      },
+      "expected_cadence_s": 60,
+      "location": "Training rig",
+      "current_workload": {
+        "type": "training",
+        "description": "Active training — math reasoning CoT dataset, multi-step arithmetic with Reasoning-First format",
+        "model_config": {
+          "heads": 8,
+          "layers": 6,
+          "d_model": 256,
+          "ff_ratio": 4,
+          "vocab_size": 32000,
+          "precision": "fp16",
+          "seq_len": 512,
+          "batch_size": 16
+        },
+        "task_label": "autoresearch_abacus — Epoch 3/5 (RTX 3090)",
+        "framework": "PyTorch + Transformers",
+        "phase": "training",
+        "dataset": "math_reasoning_cot_v4",
+        "experiment": "reasoning_first_baseline"
+      },
+      "notes": "Dual-GPU rig: RTX 3090 24GB (primary trainer) + RTX 3080 10GB (secondary). No NVLink — PCIe Gen4 only, so tensor/pipeline parallelism has comms overhead. Best strategy: independent parallel runs (different seeds/hyperparams) or 3080 handles eval inference while 3090 trains. AUTORESEARCH_ABACUS_API_KEY still in .env (migration to keyring pending)."
+    },
+    {
+      "node_id": "node-macmini",
+      "display_name": "Mac Mini M4 Pro",
+      "role": "inference_server",
+      "status": "stalled",
+      "hw_id": "apple-m4-pro",
+      "expected_cadence_s": 1800,
+      "location": "Home server rack",
+      "current_workload": {
+        "type": "inference",
+        "description": "Planned: inference serving for eval pipeline. Currently stalled — sshd dormant.",
+        "model_config": {
+          "heads": 8,
+          "layers": 6,
+          "d_model": 256,
+          "ff_ratio": 4,
+          "vocab_size": 32000,
+          "precision": "fp16",
+          "seq_len": 512,
+          "batch_size": 1
+        },
+        "task_label": "STALLED — sshd dormant",
+        "framework": "MLX",
+        "phase": "idle"
+      },
+      "notes": "sshd not running — node unreachable for remote agent tasks. Strong inference candidate once unblocked: 48GB unified memory, 273 GB/s bandwidth, 38 TOPS Neural Engine."
+    },
+    {
+      "node_id": "node-nas",
+      "display_name": "NAS (Dataset Storage)",
+      "role": "storage",
+      "status": "degraded",
+      "hw_id": "cpu-avx512",
+      "expected_cadence_s": 3600,
+      "location": "Home server rack",
+      "current_workload": {
+        "type": "storage",
+        "description": "Dataset storage, checkpoint archival, shared filesystem backbone for agent comms",
+        "model_config": null,
+        "task_label": "Storage / Comms Backbone",
+        "framework": "N/A",
+        "phase": "serving"
+      },
+      "notes": "docker-group permission gap — some agent container workflows blocked. Core storage functioning. Holds math_reasoning datasets and training checkpoints."
+    }
+  ],
+  "lab_topology": {
+    "shared_filesystem": "Box Sync → local drive → git",
+    "command_bus": "Layman Agent Awareness Platform",
+    "training_loop": "5-minute autoresearch cycle (prepare → train → eval → report)",
+    "dataset_pipeline": "prepare.py → math_reasoning_cot_v4 → node-windows trainer",
+    "eval_pipeline": "train.py outputs → node-macbook eval sweep → program.md update"
+  }
+}

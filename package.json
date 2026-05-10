@@ -1,0 +1,15 @@
+{
+  "name": "ml_dyno",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "generate:hw": "python3 scripts/generate_hw_db.py"
+  },
+  "devDependencies": {
+    "vite": "^8.0.10"
+  }
+}
